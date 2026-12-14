@@ -19,7 +19,10 @@ def test_AC_002_04_form_purpose_optional_max_30_chars():
 
     # 회의 목적 입력 필드: 선택 안내 라벨, text 입력, 30자 maxLength 제한
     assert '<label htmlFor="purpose">회의 목적 (선택)</label>' in text
-    purpose_input_match = re.search(r'<input\b[^>]*id="purpose"[^>]*/>', text, re.DOTALL)
+    # 태그 안에 화살표 함수(=>)가 있으므로 '>'를 그대로 허용하되 '/>'에서 끝나도록 한다.
+    purpose_input_match = re.search(
+        r'<input\b(?:[^>]|=>)*?id="purpose"(?:[^>]|=>)*?/>', text, re.DOTALL
+    )
     assert purpose_input_match is not None
     purpose_input = purpose_input_match.group(0)
     assert 'type="text"' in purpose_input

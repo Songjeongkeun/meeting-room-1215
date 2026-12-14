@@ -26,8 +26,7 @@ export default function ReservationStatusPage({ date, onDateChange, onReserve })
       return undefined;
     }
     let ignore = false;
-    api
-      .fetchReservations(date)
+    api.fetchReservations(date)
       .then((result) => {
         if (ignore) return;
         setData(result);
