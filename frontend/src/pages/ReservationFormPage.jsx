@@ -6,6 +6,7 @@ const SAVE_ERROR = '저장에 실패했습니다. 다시 시도해 주세요';
 const END_ERROR = '끝 시간은 시작 시간보다 늦어야 합니다';
 const INVALID_INPUT = '입력 내용을 확인해 주세요';
 const PURPOSE_MAX_LENGTH = 30;
+const PASSWORD_PATTERN = /^[0-9]{4}$/;
 
 // 09:00부터 18:00까지 30분 단위
 export const TIMES = [];
@@ -34,7 +35,10 @@ export default function ReservationFormPage({ initialDate, onDone }) {
       setMessage(END_ERROR);
       return;
     }
-    if (!date || !name.trim() || !/^[0-9]{4}$/.test(password)) {
+    // 회의 목적은 선택 입력이므로 필수 검사에 넣지 않는다.
+    const hasName = name.trim().length > 0;
+    const passwordValid = PASSWORD_PATTERN.test(password);
+    if (!date || !hasName || !passwordValid) {
       setMessage(INVALID_INPUT);
       return;
     }
