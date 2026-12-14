@@ -60,6 +60,36 @@ describe('ReservationStatusPage', () => {
     expect(screen.queryByText('김민지')).toBeNull();
   });
 
+  it('날짜를 지우면 이전 예약과 취소 버튼을 없애고 "날짜를 골라 주세요"를 보여 준다', async () => {
+    api.fetchReservations.mockResolvedValue(DEC14);
+    render(<Wrapper />);
+    await screen.findByText('김민지');
+
+    fireEvent.change(screen.getByLabelText('날짜'), { target: { value: '' } });
+    expect(await screen.findByText('날짜를 골라 주세요')).toBeTruthy();
+    expect(screen.queryByText('김민지')).toBeNull();
+    expect(screen.queryByRole('button', { name: '취소' })).toBeNull();
+    expect(screen.queryByText('예약이 없습니다')).toBeNull();
+  });
+
+  it('빈 날짜 상태로 화면에 다시 들어와도 "날짜를 골라 주세요"를 보여 준다', () => {
+    render(<Wrapper initial="" />);
+    expect(screen.getByText('날짜를 골라 주세요')).toBeTruthy();
+    expect(api.fetchReservations).not.toHaveBeenCalled();
+  });
+
+  it('날짜를 지웠다가 다시 고르면 그 날짜의 예약이 나타난다', async () => {
+    api.fetchReservations.mockImplementation(async (d) => (d === '2026-12-14' ? DEC14 : DEC15));
+    render(<Wrapper />);
+    await screen.findByText('김민지');
+    fireEvent.change(screen.getByLabelText('날짜'), { target: { value: '' } });
+    await screen.findByText('날짜를 골라 주세요');
+    fireEvent.change(screen.getByLabelText('날짜'), { target: { value: '2026-12-15' } });
+    expect(await screen.findByText('정현우')).toBeTruthy();
+    expect(screen.queryByText('날짜를 골라 주세요')).toBeNull();
+    expect(screen.queryByText('김민지')).toBeNull();
+  });
+
   it('AC-003-01: 비밀번호가 맞으면 예약이 예약 현황에서 사라진다', async () => {
     api.fetchReservations.mockResolvedValueOnce(DEC14).mockResolvedValue(daily('2026-12-14'));
     api.cancelReservation.mockResolvedValue({ id: 1, status: '취소됨' });

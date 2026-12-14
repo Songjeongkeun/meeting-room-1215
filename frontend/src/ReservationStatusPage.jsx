@@ -5,6 +5,7 @@ const ROOM_CLASS = { A회의실: 'room-a', B회의실: 'room-b', C회의실: 'ro
 const LOAD_ERROR = '예약 현황을 불러오지 못했습니다. 다시 시도해 주세요';
 const WRONG_PASSWORD = '비밀번호가 맞지 않습니다';
 const PASSWORD_FORMAT = '취소 비밀번호는 숫자 4자리입니다';
+const PICK_DATE = '날짜를 골라 주세요';
 
 export default function ReservationStatusPage({ date, onDateChange, onReserve }) {
   const [data, setData] = useState(null);
@@ -15,7 +16,14 @@ export default function ReservationStatusPage({ date, onDateChange, onReserve })
   const [busyId, setBusyId] = useState(null);
 
   useEffect(() => {
-    if (!date) return undefined;
+    if (!date) {
+      // 날짜가 비면 이전 날짜의 예약·오류·비밀번호 입력을 모두 지운다.
+      setData(null);
+      setLoadError('');
+      setPasswords({});
+      setErrors({});
+      return undefined;
+    }
     let ignore = false;
     api
       .fetchReservations(date)
@@ -33,8 +41,9 @@ export default function ReservationStatusPage({ date, onDateChange, onReserve })
     };
   }, [date, reloadKey]);
 
-  const rooms = data ? data.rooms : [];
-  const isEmpty = data !== null && rooms.every((r) => r.count === 0);
+  const noDate = !date;
+  const rooms = data && !noDate ? data.rooms : [];
+  const isEmpty = !noDate && data !== null && rooms.every((r) => r.count === 0);
 
   function setPassword(id, value) {
     setPasswords((prev) => ({ ...prev, [id]: value.replace(/[^0-9]/g, '') }));
@@ -45,6 +54,7 @@ export default function ReservationStatusPage({ date, onDateChange, onReserve })
   }
 
   async function handleCancel(id) {
+    if (!date) return;
     const password = passwords[id] || '';
     if (!/^[0-9]{4}$/.test(password)) {
       setError(id, PASSWORD_FORMAT);
@@ -89,7 +99,9 @@ export default function ReservationStatusPage({ date, onDateChange, onReserve })
         />
       </label>
 
-      {loadError && (
+      {noDate && <div className="empty-box">{PICK_DATE}</div>}
+
+      {!noDate && loadError && (
         <p className="notice" role="alert">
           {loadError}
         </p>
@@ -97,7 +109,7 @@ export default function ReservationStatusPage({ date, onDateChange, onReserve })
 
       {isEmpty && <div className="empty-box">예약이 없습니다</div>}
 
-      {data && !isEmpty && (
+      {!noDate && data && !isEmpty && (
         <div className="room-grid">
           {rooms.map((room) => (
             <section
