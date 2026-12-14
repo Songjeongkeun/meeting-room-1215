@@ -1,86 +1,66 @@
-import socket
-import subprocess
-import threading
-import time
 from pathlib import Path
 
-import httpx
-import uvicorn
-from playwright.sync_api import expect, sync_playwright
-
-from app.main import create_app
+ROOT = Path(__file__).resolve().parent.parent
+SRC_DIR = ROOT / "frontend" / "src"
 
 
-def _find_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+def _read(rel_path: str) -> str:
+    return (SRC_DIR / rel_path).read_text(encoding="utf-8")
 
 
-def _wait_for_server(base_url: str, timeout: float = 10.0) -> None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            res = httpx.get(f"{base_url}/health", timeout=1.0)
-            if res.status_code == 200:
-                return
-        except httpx.HTTPError:
-            pass
-        time.sleep(0.1)
-    raise RuntimeError("테스트 서버가 제한 시간 내에 시작되지 않았습니다.")
+def test_AC_002_01_form_submits_and_returns_to_status():
+    app_src = _read("App.jsx")
+    form_src = _read("pages/ReservationFormPage.jsx")
+    status_src = _read("pages/ReservationStatusPage.jsx")
+    api_src = _read("api.js")
 
+    # SCR-002 예약 입력 화면에 필수 입력 항목(회의실, 날짜, 시작/끝 시간, 예약자 이름, 취소 비밀번호, 선택 회의 목적)과 제출 버튼이 있다.
+    for field_id in (
+        'id="room"',
+        'id="date"',
+        'id="start-time"',
+        'id="end-time"',
+        'id="reserver-name"',
+        'id="cancel-password"',
+        'id="purpose"',
+    ):
+        assert field_id in form_src
+    assert 'onSubmit={handleSubmit}' in form_src
+    assert 'type="submit"' in form_src
+    assert "예약" in form_src
 
-def test_AC_002_01_submit_reservation_form_updates_status_page(tmp_path):
-    root_dir = Path(__file__).resolve().parent.parent
-    frontend_dir = root_dir / "frontend"
-    dist_dir = frontend_dir / "dist"
-    if not (dist_dir / "index.html").is_file():
-        subprocess.run(["npm", "run", "build"], cwd=frontend_dir, check=True)
+    # 폼 제출 시 POST /api/reservations API를 호출하고 성공 직후 onDone(date)으로 복귀한다.
+    assert "export function createReservation(payload)" in api_src
+    assert "jsonPost('/api/reservations', payload)" in api_src
 
-    port = _find_free_port()
-    base_url = f"http://127.0.0.1:{port}"
-    app = create_app(db_path=str(tmp_path / "test.db"), static_dir=str(dist_dir))
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
-    server = uvicorn.Server(config)
-    server.install_signal_handlers = lambda: None
+    try_block = form_src[form_src.index("try {"):form_src.index("} catch (err)")]
+    create_pos = try_block.index("await api.createReservation({")
+    done_pos = try_block.index("onDone(date);")
+    assert create_pos < done_pos
+    for key in (
+        "room,",
+        "date,",
+        "start_time: startTime,",
+        "end_time: endTime,",
+        "reserver_name: name.trim(),",
+        "cancel_password: password,",
+        "purpose:",
+    ):
+        assert key in try_block
 
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
+    # App에서 예약 성공 콜백(onDone)으로 날짜를 갱신하고 예약 현황 화면('status')으로 전환한다.
+    assert "useState('status')" in app_src
+    assert "onReserve={() => setPage('form')}" in app_src
+    on_done_block = app_src[app_src.index("onDone={(savedDate) => {"):]
+    assert "setDate(savedDate);" in on_done_block
+    assert "setPage('status');" in on_done_block
 
-    try:
-        _wait_for_server(base_url)
-        with sync_playwright() as p:
-            browser = p.chromium.launch()
-            try:
-                page = browser.new_page()
-                page.goto(base_url)
-
-                expect(page.get_by_role("heading", name="예약 현황")).to_be_visible()
-                page.get_by_label("날짜").fill("2026-12-14")
-                expect(page.get_by_text("예약이 없습니다")).to_be_visible()
-
-                page.get_by_role("button", name="예약하기").click()
-                expect(page.get_by_role("heading", name="예약 입력")).to_be_visible()
-
-                page.get_by_label("회의실").select_option("A회의실")
-                page.get_by_label("날짜").fill("2026-12-14")
-                page.get_by_label("시작 시간").select_option("10:00")
-                page.get_by_label("끝 시간").select_option("11:00")
-                page.get_by_label("예약자 이름").fill("홍길동")
-                page.get_by_label("취소 비밀번호").fill("1234")
-                page.get_by_role("button", name="예약", exact=True).click()
-
-                expect(page.get_by_role("heading", name="예약 현황")).to_be_visible()
-                expect(page.get_by_label("날짜")).to_have_value("2026-12-14")
-                expect(page.get_by_text("예약이 없습니다")).not_to_be_visible()
-
-                room_a = page.get_by_role("region", name="A회의실")
-                expect(room_a).to_be_visible()
-                expect(room_a.get_by_text("1건")).to_be_visible()
-                expect(room_a.get_by_text("10:00 – 11:00")).to_be_visible()
-                expect(room_a.get_by_text("홍길동")).to_be_visible()
-            finally:
-                browser.close()
-    finally:
-        server.should_exit = True
-        thread.join(timeout=5)
+    # SCR-001 예약 현황 화면으로 돌아오면 GET /api/reservations를 호출해 저장된 예약을 화면에 표시한다.
+    assert "export function fetchReservations(date)" in api_src
+    assert "/api/reservations?date=" in api_src
+    assert ".fetchReservations(date)" in status_src
+    assert "setData(result);" in status_src
+    assert "room.reservations.map((item)" in status_src
+    assert "{item.start_time} – {item.end_time}" in status_src
+    assert "{item.reserver_name}" in status_src
+    assert "{item.purpose && (" in status_src

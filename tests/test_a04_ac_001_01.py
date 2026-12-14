@@ -1,94 +1,123 @@
-def test_AC_001_01_get_reservations_filters_by_date(client):
-    res_14_a_late = client.post(
-        "/api/reservations",
-        json={
-            "room": "A회의실",
-            "date": "2026-12-14",
-            "start_time": "14:00",
-            "end_time": "15:00",
-            "reserver_name": "김민지",
-            "cancel_password": "1234",
-        },
-    )
-    assert res_14_a_late.status_code == 201
+def _create_reservation(client, **overrides):
+    payload = {
+        "room": "A회의실",
+        "date": "2026-12-14",
+        "start_time": "10:00",
+        "end_time": "11:00",
+        "reserver_name": "김민지",
+        "cancel_password": "1234",
+        "purpose": "주간 업무 회의",
+    }
+    payload.update(overrides)
+    res = client.post("/api/reservations", json=payload)
+    assert res.status_code == 201
+    return res.json()
 
-    res_14_a_early = client.post(
-        "/api/reservations",
-        json={
-            "room": "A회의실",
-            "date": "2026-12-14",
+
+def test_AC_001_01_list_reservations_filters_by_date(client):
+    r1 = _create_reservation(
+        client,
+        room="A회의실",
+        date="2026-12-14",
+        start_time="13:00",
+        end_time="14:00",
+        reserver_name="이서연",
+        purpose="스프린트 리뷰",
+    )
+    r2 = _create_reservation(
+        client,
+        room="A회의실",
+        date="2026-12-14",
+        start_time="09:00",
+        end_time="10:00",
+        reserver_name="김민지",
+        purpose=None,
+    )
+    r3 = _create_reservation(
+        client,
+        room="B회의실",
+        date="2026-12-14",
+        start_time="11:00",
+        end_time="12:00",
+        reserver_name="최유진",
+        purpose="디자인 검토",
+    )
+    cancelled = _create_reservation(
+        client,
+        room="C회의실",
+        date="2026-12-14",
+        start_time="15:00",
+        end_time="16:00",
+        reserver_name="취소자",
+        purpose="취소될 회의",
+    )
+    cancel_res = client.post(
+        f"/api/reservations/{cancelled['id']}/cancel",
+        json={"cancel_password": "1234"},
+    )
+    assert cancel_res.status_code == 200
+
+    other_day = _create_reservation(
+        client,
+        room="A회의실",
+        date="2026-12-15",
+        start_time="10:00",
+        end_time="11:00",
+        reserver_name="박준호",
+        purpose="다음날 회의",
+    )
+
+    res_dec14 = client.get("/api/reservations", params={"date": "2026-12-14"})
+    assert res_dec14.status_code == 200
+    body_14 = res_dec14.json()
+
+    assert body_14["date"] == "2026-12-14"
+    assert [room["room"] for room in body_14["rooms"]] == ["A회의실", "B회의실", "C회의실"]
+
+    room_a, room_b, room_c = body_14["rooms"]
+    assert room_a["count"] == 2
+    assert room_a["reservations"] == [
+        {
+            "id": r2["id"],
             "start_time": "09:00",
             "end_time": "10:00",
-            "reserver_name": "이서연",
-            "cancel_password": "1234",
+            "reserver_name": "김민지",
+            "purpose": None,
         },
-    )
-    assert res_14_a_early.status_code == 201
+        {
+            "id": r1["id"],
+            "start_time": "13:00",
+            "end_time": "14:00",
+            "reserver_name": "이서연",
+            "purpose": "스프린트 리뷰",
+        },
+    ]
 
-    res_14_b_cancelled = client.post(
-        "/api/reservations",
-        json={
-            "room": "B회의실",
-            "date": "2026-12-14",
+    assert room_b["count"] == 1
+    assert room_b["reservations"] == [
+        {
+            "id": r3["id"],
             "start_time": "11:00",
             "end_time": "12:00",
             "reserver_name": "최유진",
-            "cancel_password": "5678",
-        },
-    )
-    assert res_14_b_cancelled.status_code == 201
-    cancelled_id = res_14_b_cancelled.json()["id"]
-    assert (
-        client.post(
-            f"/api/reservations/{cancelled_id}/cancel",
-            json={"cancel_password": "5678"},
-        ).status_code
-        == 200
-    )
+            "purpose": "디자인 검토",
+        }
+    ]
 
-    res_15_b = client.post(
-        "/api/reservations",
-        json={
-            "room": "B회의실",
-            "date": "2026-12-15",
-            "start_time": "10:00",
-            "end_time": "11:00",
-            "reserver_name": "박준호",
-            "cancel_password": "9999",
-        },
-    )
-    assert res_15_b.status_code == 201
-
-    response = client.get("/api/reservations", params={"date": "2026-12-14"})
-    assert response.status_code == 200
-    body = response.json()
-
-    assert body["date"] == "2026-12-14"
-    assert [room["room"] for room in body["rooms"]] == ["A회의실", "B회의실", "C회의실"]
-
-    room_a, room_b, room_c = body["rooms"]
-    assert room_a["count"] == 2
-    assert [item["reserver_name"] for item in room_a["reservations"]] == ["이서연", "김민지"]
-    assert [item["start_time"] for item in room_a["reservations"]] == ["09:00", "14:00"]
-    assert [item["end_time"] for item in room_a["reservations"]] == ["10:00", "15:00"]
-    for item in room_a["reservations"]:
-        assert set(item.keys()) == {"id", "start_time", "end_time", "reserver_name"}
-
-    assert room_b["count"] == 0
-    assert room_b["reservations"] == []
     assert room_c["count"] == 0
     assert room_c["reservations"] == []
 
-    assert "박준호" not in response.text
-    assert "최유진" not in response.text
-    assert "password" not in response.text
+    all_ids_14 = [item["id"] for room in body_14["rooms"] for item in room["reservations"]]
+    assert other_day["id"] not in all_ids_14
+    assert cancelled["id"] not in all_ids_14
+    assert "박준호" not in res_dec14.text
+    assert "password" not in res_dec14.text
 
-    response_15 = client.get("/api/reservations", params={"date": "2026-12-15"})
-    assert response_15.status_code == 200
-    body_15 = response_15.json()
+    res_dec15 = client.get("/api/reservations", params={"date": "2026-12-15"})
+    assert res_dec15.status_code == 200
+    body_15 = res_dec15.json()
     assert body_15["date"] == "2026-12-15"
-    assert body_15["rooms"][0]["count"] == 0
-    assert body_15["rooms"][1]["count"] == 1
-    assert body_15["rooms"][1]["reservations"][0]["reserver_name"] == "박준호"
-    assert "김민지" not in response_15.text
-    assert "이서연" not in response_15.text
+    assert body_15["rooms"][0]["count"] == 1
+    assert [item["id"] for item in body_15["rooms"][0]["reservations"]] == [other_day["id"]]
+    assert body_15["rooms"][1]["count"] == 0
+    assert body_15["rooms"][2]["count"] == 0

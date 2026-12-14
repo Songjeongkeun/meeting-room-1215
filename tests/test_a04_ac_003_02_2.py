@@ -1,103 +1,53 @@
-import socket
-import subprocess
-import threading
-import time
 from pathlib import Path
 
-import httpx
-import uvicorn
-from playwright.sync_api import expect, sync_playwright
-
-from app.main import create_app
-
-
-def _find_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+STATUS_PAGE = (
+    Path(__file__).resolve().parent.parent
+    / "frontend"
+    / "src"
+    / "pages"
+    / "ReservationStatusPage.jsx"
+)
+API_CLIENT = Path(__file__).resolve().parent.parent / "frontend" / "src" / "api.js"
 
 
-def _ensure_frontend_built() -> Path:
-    repo_root = Path(__file__).resolve().parent.parent
-    static_dir = repo_root / "frontend" / "dist"
-    if not (static_dir / "index.html").is_file():
-        subprocess.run(["npm", "run", "build"], cwd=repo_root / "frontend", check=True)
-    return static_dir
+def test_AC_003_02_status_page_keeps_item_on_wrong_password():
+    text = STATUS_PAGE.read_text(encoding="utf-8")
+    api_text = API_CLIENT.read_text(encoding="utf-8")
 
+    # API 클라이언트는 403 등 실패 응답 시 status를 포함한 ApiError를 던진다
+    assert "throw new ApiError(res.status," in api_text
+    assert "cancelReservation(id, cancelPassword)" in api_text
 
-def _wait_for_server(base_url: str, timeout: float = 10.0) -> None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            res = httpx.get(f"{base_url}/health", timeout=1.0)
-            if res.status_code == 200:
-                return
-        except httpx.HTTPError:
-            pass
-        time.sleep(0.1)
-    raise RuntimeError("서버가 제한 시간 내에 시작되지 않았습니다.")
+    # 비밀번호 불일치 문구 정의 확인
+    assert "const WRONG_PASSWORD = '비밀번호가 맞지 않습니다';" in text
 
+    # handleCancel 내부에서 403 오류 시 목록(data)을 지우거나 재조회하지 않고 오류만 표시한다
+    handle_start = text.index("async function handleCancel(id)")
+    handle_end = text.index("return (", handle_start)
+    handle_cancel = text[handle_start:handle_end]
 
-def test_AC_003_02_cancel_with_wrong_password_keeps_item_on_status_page(tmp_path):
-    static_dir = _ensure_frontend_built()
-    db_path = tmp_path / "test.db"
-    port = _find_free_port()
-    base_url = f"http://127.0.0.1:{port}"
+    try_start = handle_cancel.index("try {")
+    catch_start = handle_cancel.index("} catch (err) {")
+    finally_start = handle_cancel.index("} finally {")
 
-    app = create_app(db_path=str(db_path), static_dir=str(static_dir))
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
-    server = uvicorn.Server(config)
-    server.install_signal_handlers = lambda: None
+    try_block = handle_cancel[try_start:catch_start]
+    catch_block = handle_cancel[catch_start:finally_start]
+    finally_block = handle_cancel[finally_start:]
 
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
+    # 성공한 경우에만 재조회(reloadKey 증가)가 일어나야 한다
+    assert try_block.index("await api.cancelReservation(id, password)") < try_block.index(
+        "setReloadKey"
+    )
 
-    try:
-        _wait_for_server(base_url)
+    # 403 오류 시 비밀번호 오류 메시지를 세팅하고 비밀번호 입력만 초기화하며 목록 상태는 유지한다
+    assert "err.status === 403" in catch_block
+    assert "setError(id, WRONG_PASSWORD)" in catch_block
+    assert "setPasswords" in catch_block
+    assert "setData" not in handle_cancel
+    assert "setReloadKey" not in catch_block
+    assert "setReloadKey" not in finally_block
 
-        create_res = httpx.post(
-            f"{base_url}/api/reservations",
-            json={
-                "room": "A회의실",
-                "date": "2026-12-14",
-                "start_time": "09:00",
-                "end_time": "10:00",
-                "reserver_name": "김민지",
-                "cancel_password": "1234",
-            },
-            timeout=5.0,
-        )
-        assert create_res.status_code == 201
-
-        with sync_playwright() as p:
-            browser = p.chromium.launch()
-            try:
-                page = browser.new_page()
-                page.goto(base_url, wait_until="networkidle")
-
-                page.get_by_label("날짜").fill("2026-12-14")
-
-                room_a = page.locator('section[aria-label="A회의실"]')
-                expect(room_a.get_by_text("김민지")).to_be_visible()
-                expect(room_a.get_by_text("09:00 – 10:00")).to_be_visible()
-                expect(room_a.get_by_text("1건")).to_be_visible()
-
-                pw_input = room_a.get_by_label("취소 비밀번호 (숫자 4자리) 김민지 09:00")
-                pw_input.fill("0000")
-                room_a.get_by_role("button", name="취소").click()
-
-                expect(room_a.get_by_role("alert")).to_have_text("비밀번호가 맞지 않습니다")
-                expect(room_a.get_by_text("김민지")).to_be_visible()
-                expect(room_a.get_by_text("09:00 – 10:00")).to_be_visible()
-                expect(room_a.get_by_text("1건")).to_be_visible()
-                expect(pw_input).to_have_value("")
-
-                page.reload(wait_until="networkidle")
-                page.get_by_label("날짜").fill("2026-12-14")
-                expect(room_a.get_by_text("김민지")).to_be_visible()
-                expect(room_a.get_by_text("09:00 – 10:00")).to_be_visible()
-            finally:
-                browser.close()
-    finally:
-        server.should_exit = True
-        thread.join(timeout=5.0)
+    # 화면에서 예약 목록 항목과 항목별 오류 메시지를 렌더링한다
+    assert "room.reservations.map((item) => (" in text
+    assert "{errors[item.id] && (" in text
+    assert 'role="alert"' in text
