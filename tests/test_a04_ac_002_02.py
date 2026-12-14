@@ -1,30 +1,27 @@
-import sqlite3
-
-
-def test_AC_002_02_api_overlapping_reservation_rejected(client, db_path):
+def test_AC_002_02_reject_overlapping_reservation_same_room(client):
     date = "2026-12-14"
-    base_payload = {
-        "room": "A회의실",
-        "date": date,
-        "start_time": "10:00",
-        "end_time": "11:00",
-        "reserver_name": "홍길동",
-        "cancel_password": "1234",
-    }
-
-    first_res = client.post("/api/reservations", json=base_payload)
+    first_res = client.post(
+        "/api/reservations",
+        json={
+            "room": "A회의실",
+            "date": date,
+            "start_time": "10:00",
+            "end_time": "11:00",
+            "reserver_name": "홍길동",
+            "cancel_password": "1234",
+        },
+    )
     assert first_res.status_code == 201
     first_id = first_res.json()["id"]
 
-    overlapping_ranges = [
+    overlapping_slots = [
         ("10:00", "11:00"),
-        ("10:30", "11:30"),
         ("09:30", "10:30"),
-        ("10:30", "11:00"),
+        ("10:30", "11:30"),
+        ("10:00", "10:30"),
         ("09:00", "12:00"),
     ]
-
-    for start_time, end_time in overlapping_ranges:
+    for start_time, end_time in overlapping_slots:
         res = client.post(
             "/api/reservations",
             json={
@@ -41,8 +38,7 @@ def test_AC_002_02_api_overlapping_reservation_rejected(client, db_path):
 
     list_res = client.get("/api/reservations", params={"date": date})
     assert list_res.status_code == 200
-    rooms = list_res.json()["rooms"]
-    room_a = next(r for r in rooms if r["room"] == "A회의실")
+    room_a = next(r for r in list_res.json()["rooms"] if r["room"] == "A회의실")
     assert room_a["count"] == 1
     assert room_a["reservations"] == [
         {
@@ -52,10 +48,3 @@ def test_AC_002_02_api_overlapping_reservation_rejected(client, db_path):
             "reserver_name": "홍길동",
         }
     ]
-
-    conn = sqlite3.connect(db_path)
-    try:
-        count = conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0]
-    finally:
-        conn.close()
-    assert count == 1

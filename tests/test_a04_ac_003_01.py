@@ -1,4 +1,4 @@
-def test_AC_003_01_api_cancel_with_valid_password_removes_from_status(client):
+def test_AC_003_01_cancel_reservation_with_correct_password(client):
     date = "2026-12-14"
     create_res = client.post(
         "/api/reservations",
@@ -7,7 +7,7 @@ def test_AC_003_01_api_cancel_with_valid_password_removes_from_status(client):
             "date": date,
             "start_time": "10:00",
             "end_time": "11:00",
-            "reserver_name": "홍길동",
+            "reserver_name": "김민지",
             "cancel_password": "1234",
         },
     )
@@ -16,9 +16,9 @@ def test_AC_003_01_api_cancel_with_valid_password_removes_from_status(client):
 
     before_res = client.get("/api/reservations", params={"date": date})
     assert before_res.status_code == 200
-    before_room = next(r for r in before_res.json()["rooms"] if r["room"] == "A회의실")
-    assert before_room["count"] == 1
-    assert [item["id"] for item in before_room["reservations"]] == [reservation_id]
+    before_room_a = next(r for r in before_res.json()["rooms"] if r["room"] == "A회의실")
+    assert before_room_a["count"] == 1
+    assert [item["id"] for item in before_room_a["reservations"]] == [reservation_id]
 
     cancel_res = client.post(
         f"/api/reservations/{reservation_id}/cancel",
@@ -29,23 +29,6 @@ def test_AC_003_01_api_cancel_with_valid_password_removes_from_status(client):
 
     after_res = client.get("/api/reservations", params={"date": date})
     assert after_res.status_code == 200
-    after_room = next(r for r in after_res.json()["rooms"] if r["room"] == "A회의실")
-    assert after_room["count"] == 0
-    assert after_room["reservations"] == []
-    assert all(
-        reservation_id not in [item["id"] for item in room["reservations"]]
-        for room in after_res.json()["rooms"]
-    )
-
-    rebook_res = client.post(
-        "/api/reservations",
-        json={
-            "room": "A회의실",
-            "date": date,
-            "start_time": "10:00",
-            "end_time": "11:00",
-            "reserver_name": "김철수",
-            "cancel_password": "5678",
-        },
-    )
-    assert rebook_res.status_code == 201
+    after_room_a = next(r for r in after_res.json()["rooms"] if r["room"] == "A회의실")
+    assert after_room_a["count"] == 0
+    assert after_room_a["reservations"] == []

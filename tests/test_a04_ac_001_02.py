@@ -1,4 +1,4 @@
-def test_AC_001_02_api_empty_date_returns_empty_rooms(client):
+def test_AC_001_02_get_reservations_returns_empty_for_unbooked_date(client):
     create_res = client.post(
         "/api/reservations",
         json={
@@ -12,11 +12,10 @@ def test_AC_001_02_api_empty_date_returns_empty_rooms(client):
     )
     assert create_res.status_code == 201
 
-    empty_date = "2030-01-01"
-    res = client.get("/api/reservations", params={"date": empty_date})
-
+    res = client.get("/api/reservations", params={"date": "2030-01-01"})
     assert res.status_code == 200
+
     body = res.json()
-    assert body["date"] == empty_date
-    assert [r["room"] for r in body["rooms"]] == ["A회의실", "B회의실", "C회의실"]
-    assert all(r["count"] == 0 and r["reservations"] == [] for r in body["rooms"])
+    assert body["date"] == "2030-01-01"
+    assert [room["room"] for room in body["rooms"]] == ["A회의실", "B회의실", "C회의실"]
+    assert all(room["count"] == 0 and room["reservations"] == [] for room in body["rooms"])

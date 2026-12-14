@@ -1,12 +1,10 @@
-import os
 import socket
 import subprocess
 import threading
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
+import httpx
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
@@ -19,44 +17,38 @@ def _find_free_port() -> int:
         return sock.getsockname()[1]
 
 
-def _resolve_static_dir() -> Path:
-    project_root = Path(__file__).resolve().parent.parent
-    static_dir = Path(os.environ.get("STATIC_DIR") or (project_root / "frontend" / "dist"))
-    if not (static_dir / "index.html").is_file():
-        frontend_dir = project_root / "frontend"
-        if (frontend_dir / "node_modules").is_dir():
-            subprocess.run(["npm", "run", "build"], cwd=frontend_dir, check=True)
-    assert (static_dir / "index.html").is_file(), f"Built frontend not found at {static_dir}"
-    return static_dir
-
-
 def _wait_for_server(base_url: str, timeout: float = 10.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(f"{base_url}/health", timeout=1.0) as res:
-                if res.status == 200:
-                    return
-        except (urllib.error.URLError, OSError):
-            time.sleep(0.05)
-    raise RuntimeError(f"Server did not start within {timeout}s")
+            res = httpx.get(f"{base_url}/health", timeout=1.0)
+            if res.status_code == 200:
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(0.1)
+    raise RuntimeError("테스트 서버가 제한 시간 내에 시작되지 않았습니다.")
 
 
-def test_AC_002_01_ui_submit_reservation_appears_in_status(tmp_path):
-    static_dir = _resolve_static_dir()
-    db_path = str(tmp_path / "test.db")
+def test_AC_002_01_submit_reservation_form_updates_status_page(tmp_path):
+    root_dir = Path(__file__).resolve().parent.parent
+    frontend_dir = root_dir / "frontend"
+    dist_dir = frontend_dir / "dist"
+    if not (dist_dir / "index.html").is_file():
+        subprocess.run(["npm", "run", "build"], cwd=frontend_dir, check=True)
+
     port = _find_free_port()
     base_url = f"http://127.0.0.1:{port}"
-
-    app = create_app(db_path=db_path, static_dir=str(static_dir))
+    app = create_app(db_path=str(tmp_path / "test.db"), static_dir=str(dist_dir))
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
+    server.install_signal_handlers = lambda: None
+
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
 
     try:
         _wait_for_server(base_url)
-
         with sync_playwright() as p:
             browser = p.chromium.launch()
             try:
@@ -80,11 +72,12 @@ def test_AC_002_01_ui_submit_reservation_appears_in_status(tmp_path):
 
                 expect(page.get_by_role("heading", name="예약 현황")).to_be_visible()
                 expect(page.get_by_label("날짜")).to_have_value("2026-12-14")
-                expect(page.get_by_text("예약이 없습니다")).to_be_hidden()
+                expect(page.get_by_text("예약이 없습니다")).not_to_be_visible()
 
                 room_a = page.get_by_role("region", name="A회의실")
+                expect(room_a).to_be_visible()
                 expect(room_a.get_by_text("1건")).to_be_visible()
-                expect(room_a.get_by_text("10:00 \u2013 11:00")).to_be_visible()
+                expect(room_a.get_by_text("10:00 – 11:00")).to_be_visible()
                 expect(room_a.get_by_text("홍길동")).to_be_visible()
             finally:
                 browser.close()
