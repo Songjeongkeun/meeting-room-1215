@@ -1,0 +1,67 @@
+{
+  "criteria": [
+    {
+      "id": "AC-001-01",
+      "feature_id": "FEAT-001",
+      "kind": "정상",
+      "condition": "날짜를 고르면 그 날짜의 예약만 나타난다.",
+      "source": "release_scope.features[0].done_criteria",
+      "origin": "명시",
+      "required": true
+    },
+    {
+      "id": "AC-001-02",
+      "feature_id": "FEAT-001",
+      "kind": "정상",
+      "condition": "예약이 없는 날짜를 고르면 \"예약이 없습니다\"라고 나타난다.",
+      "source": "release_scope.features[0].done_criteria",
+      "origin": "명시",
+      "required": true
+    },
+    {
+      "id": "AC-002-01",
+      "feature_id": "FEAT-002",
+      "kind": "정상",
+      "condition": "빈 시간에 예약하면 예약 현황에 나타난다.",
+      "source": "release_scope.features[1].done_criteria",
+      "origin": "명시",
+      "required": true
+    },
+    {
+      "id": "AC-002-02",
+      "feature_id": "FEAT-002",
+      "kind": "정상",
+      "condition": "같은 회의실에 시간이 겹치는 예약이 있으면 저장되지 않는다.",
+      "source": "release_scope.features[1].done_criteria",
+      "origin": "명시",
+      "required": true
+    },
+    {
+      "id": "AC-002-03",
+      "feature_id": "FEAT-002",
+      "kind": "정상",
+      "condition": "앞 예약이 끝나는 시간에 바로 시작하는 예약은 저장된다.",
+      "source": "release_scope.features[1].done_criteria",
+      "origin": "명시",
+      "required": true
+    },
+    {
+      "id": "AC-003-01",
+      "feature_id": "FEAT-003",
+      "kind": "정상",
+      "condition": "비밀번호가 맞으면 예약이 예약 현황에서 사라진다.",
+      "source": "release_scope.features[2].done_criteria",
+      "origin": "명시",
+      "required": true
+    },
+    {
+      "id": "AC-003-02",
+      "feature_id": "FEAT-003",
+      "kind": "정상",
+      "condition": "비밀번호가 틀리면 예약이 그대로 남는다.",
+      "source": "release_scope.features[2].done_criteria",
+      "origin": "명시",
+      "required": true
+    }
+  ]
+}
