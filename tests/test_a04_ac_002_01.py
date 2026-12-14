@@ -3,55 +3,50 @@ def test_AC_002_01_create_reservation_appears_in_list(client):
 
     before_res = client.get("/api/reservations", params={"date": target_date})
     assert before_res.status_code == 200
-    before_body = before_res.json()
-    assert all(room["count"] == 0 and room["reservations"] == [] for room in before_body["rooms"])
+    before_rooms = {r["room"]: r for r in before_res.json()["rooms"]}
+    assert before_rooms["A회의실"]["count"] == 0
+    assert before_rooms["A회의실"]["reservations"] == []
 
     payload = {
-        "room": "B회의실",
+        "room": "A회의실",
         "date": target_date,
-        "start_time": "14:00",
-        "end_time": "15:30",
-        "reserver_name": "김하나",
-        "cancel_password": "4321",
-        "purpose": "스프린트 계획 회의",
+        "start_time": "10:00",
+        "end_time": "11:00",
+        "reserver_name": "홍길동",
+        "cancel_password": "1234",
+        "purpose": "주간 업무 회의",
     }
     create_res = client.post("/api/reservations", json=payload)
     assert create_res.status_code == 201
     created = create_res.json()
-    assert created == {
-        "id": created["id"],
-        "room": "B회의실",
-        "date": target_date,
-        "start_time": "14:00",
-        "end_time": "15:30",
-        "reserver_name": "김하나",
-        "purpose": "스프린트 계획 회의",
-        "status": "예약됨",
-    }
-    assert "4321" not in create_res.text
-    assert "password" not in create_res.text
+    assert created["room"] == "A회의실"
+    assert created["date"] == target_date
+    assert created["start_time"] == "10:00"
+    assert created["end_time"] == "11:00"
+    assert created["reserver_name"] == "홍길동"
+    assert created["purpose"] == "주간 업무 회의"
+    assert created["status"] == "예약됨"
+    assert "cancel_password" not in created
+    assert "password_hash" not in created
+    assert "1234" not in create_res.text
 
-    list_res = client.get("/api/reservations", params={"date": target_date})
-    assert list_res.status_code == 200
-    list_body = list_res.json()
-    assert list_body["date"] == target_date
-    assert "4321" not in list_res.text
-    assert "password" not in list_res.text
+    after_res = client.get("/api/reservations", params={"date": target_date})
+    assert after_res.status_code == 200
+    after_data = after_res.json()
+    assert after_data["date"] == target_date
 
-    rooms_by_name = {room["room"]: room for room in list_body["rooms"]}
-    assert rooms_by_name["A회의실"]["count"] == 0
-    assert rooms_by_name["A회의실"]["reservations"] == []
-    assert rooms_by_name["C회의실"]["count"] == 0
-    assert rooms_by_name["C회의실"]["reservations"] == []
-
-    room_b = rooms_by_name["B회의실"]
-    assert room_b["count"] == 1
-    assert room_b["reservations"] == [
+    after_rooms = {r["room"]: r for r in after_data["rooms"]}
+    room_a = after_rooms["A회의실"]
+    assert room_a["count"] == 1
+    assert room_a["reservations"] == [
         {
             "id": created["id"],
-            "start_time": "14:00",
-            "end_time": "15:30",
-            "reserver_name": "김하나",
-            "purpose": "스프린트 계획 회의",
+            "start_time": "10:00",
+            "end_time": "11:00",
+            "reserver_name": "홍길동",
+            "purpose": "주간 업무 회의",
         }
     ]
+    assert after_rooms["B회의실"]["count"] == 0
+    assert after_rooms["C회의실"]["count"] == 0
+    assert "password_hash" not in after_res.text

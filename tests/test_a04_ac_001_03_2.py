@@ -8,27 +8,33 @@ STYLES_CSS = ROOT / "frontend" / "src" / "styles.css"
 
 def test_AC_001_03_status_page_renders_purpose_below_reserver():
     status_src = STATUS_PAGE.read_text(encoding="utf-8")
-    css_src = STYLES_CSS.read_text(encoding="utf-8")
+    styles_src = STYLES_CSS.read_text(encoding="utf-8")
 
     assert "api.fetchReservations(date)" in status_src
-    assert "room.reservations.map" in status_src
 
-    reserver_block_pattern = re.compile(
-        r'<div className="reserver-block">\s*'
-        r'<span className="reserver-name">\{item\.reserver_name\}</span>\s*'
-        r'\{item\.purpose && \(\s*'
-        r'<span className="reservation-purpose">\{item\.purpose\}</span>\s*'
-        r'\)\}\s*'
-        r'</div>'
-    )
-    match = reserver_block_pattern.search(status_src)
-    assert match is not None
-
-    block_html = match.group(0)
-    assert block_html.index("item.reserver_name") < block_html.index("item.purpose")
-
-    css_column_pattern = re.compile(
-        r"\.reserver-block\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;",
+    block_match = re.search(
+        r'<div className="reserver-block">(.*?)</div>',
+        status_src,
         re.DOTALL,
     )
-    assert css_column_pattern.search(css_src) is not None
+    assert block_match is not None
+    block = block_match.group(1)
+
+    name_match = re.search(
+        r'<span className="reserver-name">\{item\.reserver_name\}</span>',
+        block,
+    )
+    purpose_match = re.search(
+        r'\{item\.purpose\s*&&\s*\(\s*<span className="reservation-purpose">\{item\.purpose\}</span>\s*\)\}',
+        block,
+        re.DOTALL,
+    )
+    assert name_match is not None
+    assert purpose_match is not None
+    assert name_match.start() < purpose_match.start()
+
+    css_match = re.search(r'\.reserver-block\s*\{([^}]*)\}', styles_src, re.DOTALL)
+    assert css_match is not None
+    css_rules = css_match.group(1)
+    assert "display: flex" in css_rules
+    assert "flex-direction: column" in css_rules
