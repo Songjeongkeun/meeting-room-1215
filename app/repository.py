@@ -1,13 +1,13 @@
-"""reservations 테이블 접근. 트랜잭션은 호출하는 쪽(service)이 관리한다."""
+"""ReservationRepository: reservations 테이블 접근. 트랜잭션은 호출하는 쪽(service)이 관리한다."""
 from .db import STATUS_BOOKED, STATUS_CANCELLED
 
 
 def insert(conn, *, room, date, start_time, end_time, reserver_name,
-           password_hash, created_at):
+           password_hash, created_at, purpose=None):
     cur = conn.execute(
         "INSERT INTO reservations (room, date, start_time, end_time, reserver_name,"
-        " password_hash, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (room, date, start_time, end_time, reserver_name, password_hash,
+        " purpose, password_hash, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (room, date, start_time, end_time, reserver_name, purpose, password_hash,
          STATUS_BOOKED, created_at),
     )
     return cur.lastrowid
@@ -21,6 +21,7 @@ def get(conn, reservation_id):
 
 
 def list_booked_by_room_date(conn, room, date):
+    """겹침 판정용: 같은 회의실·날짜의 '예약됨' 예약."""
     rows = conn.execute(
         "SELECT * FROM reservations WHERE date = ? AND room = ? AND status = ?"
         " ORDER BY start_time, id",
@@ -30,6 +31,7 @@ def list_booked_by_room_date(conn, room, date):
 
 
 def list_booked_by_date(conn, date):
+    """예약 현황용: 날짜의 '예약됨' 예약(회의 목적 포함)."""
     rows = conn.execute(
         "SELECT * FROM reservations WHERE date = ? AND status = ?"
         " ORDER BY start_time, id",

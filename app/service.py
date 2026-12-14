@@ -1,4 +1,4 @@
-"""예약 서비스: 겹침 판정, 저장, 조회, 취소."""
+"""ReservationService: 겹침 판정, 저장, 조회, 취소."""
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -86,7 +86,9 @@ class ReservationService:
         except sqlite3.Error:
             pass
 
-    def create(self, room, date, start_time, end_time, reserver_name, cancel_password):
+    def create(self, room, date, start_time, end_time, reserver_name, cancel_password,
+               purpose=None):
+        purpose = purpose or None  # 빈 문자열은 null로 저장
         password_hash = hash_password(cancel_password)
         new_start, new_end = to_minutes(start_time), to_minutes(end_time)
         with self._write_tx() as conn:
@@ -96,13 +98,13 @@ class ReservationService:
                     raise OverlapError()
             new_id = repo.insert(
                 conn, room=room, date=date, start_time=start_time, end_time=end_time,
-                reserver_name=reserver_name, password_hash=password_hash,
-                created_at=_now(),
+                reserver_name=reserver_name, purpose=purpose,
+                password_hash=password_hash, created_at=_now(),
             )
         return {
             "id": new_id, "room": room, "date": date, "start_time": start_time,
             "end_time": end_time, "reserver_name": reserver_name,
-            "status": STATUS_BOOKED,
+            "purpose": purpose, "status": STATUS_BOOKED,
         }
 
     def list_by_date(self, date):
@@ -118,7 +120,8 @@ class ReservationService:
         for room in ROOMS:
             items = [
                 {"id": r["id"], "start_time": r["start_time"],
-                 "end_time": r["end_time"], "reserver_name": r["reserver_name"]}
+                 "end_time": r["end_time"], "reserver_name": r["reserver_name"],
+                 "purpose": r.get("purpose")}
                 for r in rows if r["room"] == room
             ]
             rooms.append({"room": room, "count": len(items), "reservations": items})

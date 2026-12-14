@@ -87,7 +87,7 @@ select {
   font-weight: 700;
 }
 
-/* 예약 현황 */
+/* ===== SCR-001 예약 현황 ===== */
 .title-row {
   display: flex;
   align-items: center;
@@ -270,7 +270,7 @@ select {
 
 .reservation-top {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
@@ -280,10 +280,29 @@ select {
   font-weight: 700;
 }
 
+/* 예약자 이름 아래에 회의 목적(입력된 경우에만) */
+.reserver-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 3px;
+  text-align: right;
+}
+
 .reserver-name {
   color: var(--sub);
   font-size: 16px;
   font-weight: 500;
+}
+
+.reservation-purpose {
+  max-width: 100%;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 500;
+  word-break: break-word;
 }
 
 .cancel-label {
@@ -315,7 +334,7 @@ select {
 
 .cancel-row input::placeholder,
 .form-field input::placeholder {
-  color: var(--placeholder);
+  color: #8290a5;
 }
 
 .cancel-button {
@@ -343,7 +362,7 @@ select {
   font-weight: 500;
 }
 
-/* 예약 입력 */
+/* ===== SCR-002 예약 입력 ===== */
 .form-page {
   max-width: 700px;
 }
@@ -407,6 +426,7 @@ select {
 .submit-button {
   width: 100%;
   height: 56px;
+  margin-top: 8px;
   border: 0;
   border-radius: 11px;
   background: var(--primary);

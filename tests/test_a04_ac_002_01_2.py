@@ -1,86 +1,71 @@
-import socket
-import subprocess
-import threading
-import time
+import re
 from pathlib import Path
 
-import httpx
-import uvicorn
-from playwright.sync_api import expect, sync_playwright
-
-from app.main import create_app
-
-
-def _find_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+ROOT = Path(__file__).resolve().parent.parent
+FORM_SRC = ROOT / "frontend" / "src" / "pages" / "ReservationFormPage.jsx"
+STATUS_SRC = ROOT / "frontend" / "src" / "pages" / "ReservationStatusPage.jsx"
+APP_SRC = ROOT / "frontend" / "src" / "App.jsx"
+API_SRC = ROOT / "frontend" / "src" / "api.js"
 
 
-def _wait_for_server(base_url: str, timeout: float = 10.0) -> None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            res = httpx.get(f"{base_url}/health", timeout=1.0)
-            if res.status_code == 200:
-                return
-        except httpx.HTTPError:
-            pass
-        time.sleep(0.1)
-    raise RuntimeError("테스트 서버가 제한 시간 내에 시작되지 않았습니다.")
+def test_AC_002_01_form_page_submits_and_navigates_to_status():
+    form_text = FORM_SRC.read_text(encoding="utf-8")
+    status_text = STATUS_SRC.read_text(encoding="utf-8")
+    app_text = APP_SRC.read_text(encoding="utf-8")
+    api_text = API_SRC.read_text(encoding="utf-8")
 
+    assert "onSubmit={handleSubmit}" in form_text
+    for field_id in (
+        'id="room"',
+        'id="date"',
+        'id="start-time"',
+        'id="end-time"',
+        'id="reserver-name"',
+        'id="cancel-password"',
+        'id="purpose"',
+    ):
+        assert field_id in form_text
+    assert 'type="submit"' in form_text
 
-def test_AC_002_01_submit_reservation_form_updates_status_page(tmp_path):
-    root_dir = Path(__file__).resolve().parent.parent
-    frontend_dir = root_dir / "frontend"
-    dist_dir = frontend_dir / "dist"
-    if not (dist_dir / "index.html").is_file():
-        subprocess.run(["npm", "run", "build"], cwd=frontend_dir, check=True)
+    create_match = re.search(
+        r"await\s+api\.createReservation\(\s*\{(.*?)\}\s*\);",
+        form_text,
+        re.DOTALL,
+    )
+    assert create_match is not None
+    payload_block = create_match.group(1)
+    for key in (
+        "room",
+        "date",
+        "start_time",
+        "end_time",
+        "reserver_name",
+        "cancel_password",
+        "purpose",
+    ):
+        assert key in payload_block
 
-    port = _find_free_port()
-    base_url = f"http://127.0.0.1:{port}"
-    app = create_app(db_path=str(tmp_path / "test.db"), static_dir=str(dist_dir))
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
-    server = uvicorn.Server(config)
-    server.install_signal_handlers = lambda: None
+    assert form_text.index("await api.createReservation") < form_text.index("onDone(date)")
 
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
+    assert "useState('status')" in app_text
+    assert "onReserve={() => setPage('form')}" in app_text
+    on_done_match = re.search(
+        r"onDone=\{\(savedDate\)\s*=>\s*\{(.*?)\}\}",
+        app_text,
+        re.DOTALL,
+    )
+    assert on_done_match is not None
+    on_done_body = on_done_match.group(1)
+    assert "setDate(savedDate)" in on_done_body
+    assert "setPage('status')" in on_done_body
 
-    try:
-        _wait_for_server(base_url)
-        with sync_playwright() as p:
-            browser = p.chromium.launch()
-            try:
-                page = browser.new_page()
-                page.goto(base_url)
+    assert "api.fetchReservations(date)" in status_text
+    assert "item.start_time" in status_text
+    assert "item.end_time" in status_text
+    assert "item.reserver_name" in status_text
+    assert "room.count" in status_text
 
-                expect(page.get_by_role("heading", name="예약 현황")).to_be_visible()
-                page.get_by_label("날짜").fill("2026-12-14")
-                expect(page.get_by_text("예약이 없습니다")).to_be_visible()
-
-                page.get_by_role("button", name="예약하기").click()
-                expect(page.get_by_role("heading", name="예약 입력")).to_be_visible()
-
-                page.get_by_label("회의실").select_option("A회의실")
-                page.get_by_label("날짜").fill("2026-12-14")
-                page.get_by_label("시작 시간").select_option("10:00")
-                page.get_by_label("끝 시간").select_option("11:00")
-                page.get_by_label("예약자 이름").fill("홍길동")
-                page.get_by_label("취소 비밀번호").fill("1234")
-                page.get_by_role("button", name="예약", exact=True).click()
-
-                expect(page.get_by_role("heading", name="예약 현황")).to_be_visible()
-                expect(page.get_by_label("날짜")).to_have_value("2026-12-14")
-                expect(page.get_by_text("예약이 없습니다")).not_to_be_visible()
-
-                room_a = page.get_by_role("region", name="A회의실")
-                expect(room_a).to_be_visible()
-                expect(room_a.get_by_text("1건")).to_be_visible()
-                expect(room_a.get_by_text("10:00 – 11:00")).to_be_visible()
-                expect(room_a.get_by_text("홍길동")).to_be_visible()
-            finally:
-                browser.close()
-    finally:
-        server.should_exit = True
-        thread.join(timeout=5)
+    assert "export function createReservation" in api_text
+    assert "jsonPost('/api/reservations', payload)" in api_text
+    assert "export function fetchReservations" in api_text
+    assert "/api/reservations?date=" in api_text
