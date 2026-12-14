@@ -1,0 +1,422 @@
+:root {
+  --bg: #f5f7fc;
+  --white: #ffffff;
+  --text: #19263d;
+  --sub: #607087;
+  --placeholder: #8592a6;
+  --line: #dfe5ef;
+  --primary: #315de5;
+  --cancel-bg: #eff3fa;
+  --danger: #d6336c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+/* 헤더 */
+.service-header {
+  height: 80px;
+  background: var(--white);
+}
+
+.header-inner {
+  max-width: 1152px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo-mark {
+  width: 18px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 3px;
+}
+
+.brand-name {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.page {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 48px 24px 64px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+}
+
+/* 예약 현황 */
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 160px;
+  height: 54px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.plus-icon {
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+
+.plus-icon::before,
+.plus-icon::after {
+  content: '';
+  position: absolute;
+  background: #fff;
+  border-radius: 1px;
+}
+
+.plus-icon::before {
+  left: 7px;
+  top: 0;
+  width: 2px;
+  height: 16px;
+}
+
+.plus-icon::after {
+  left: 0;
+  top: 7px;
+  width: 16px;
+  height: 2px;
+}
+
+.date-field {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 310px;
+  max-width: 100%;
+  height: 52px;
+  margin-top: 30px;
+  padding: 0 15px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.date-field input,
+.form-field input[type='date'] {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.cal-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--sub);
+  border-top-width: 5px;
+  border-radius: 4px;
+}
+
+.notice {
+  margin: 20px 0 0;
+  color: var(--danger);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.empty-box {
+  margin-top: 32px;
+  padding: 64px 24px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  text-align: center;
+  color: var(--sub);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+  align-items: start;
+}
+
+.room-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 21px 23px 12px;
+}
+
+.room-header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 20px;
+}
+
+.room-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.room-icon-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+.room-name {
+  flex: 1;
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.room-count {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.room-a .room-icon { background: #edf2ff; color: #315de5; }
+.room-a .room-count { color: #315de5; }
+.room-b .room-icon { background: #e4f7f2; color: #087d72; }
+.room-b .room-count { color: #087d72; }
+.room-c .room-icon { background: #f2ecff; color: #8050c8; }
+.room-c .room-count { color: #8050c8; }
+
+.reservation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.reservation-item {
+  border-top: 1px solid var(--line);
+  padding: 19px 0 25px;
+}
+
+.reservation-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reservation-time {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.reserver-name {
+  color: var(--sub);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.cancel-label {
+  display: block;
+  margin-top: 18px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cancel-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.cancel-row input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cancel-row input::placeholder,
+.form-field input::placeholder {
+  color: var(--placeholder);
+}
+
+.cancel-button {
+  flex: none;
+  width: 75px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cancel-bg);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cancel-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.item-error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* 예약 입력 */
+.form-page {
+  max-width: 700px;
+}
+
+.form-card {
+  margin-top: 32px;
+  padding: 33px 39px 40px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.form-field label {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.form-field input,
+.form-field select {
+  width: 100%;
+  height: 54px;
+  padding: 0 15px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.time-hint {
+  margin: -8px 0 28px;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.form-message {
+  margin: 0 0 16px;
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: #fdecf2;
+  color: var(--danger);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.submit-button {
+  width: 100%;
+  height: 56px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.submit-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
