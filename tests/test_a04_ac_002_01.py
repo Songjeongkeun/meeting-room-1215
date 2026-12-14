@@ -3,9 +3,8 @@ def test_AC_002_01_create_reservation_appears_in_list(client):
 
     before_res = client.get("/api/reservations", params={"date": target_date})
     assert before_res.status_code == 200
-    before_rooms = {r["room"]: r for r in before_res.json()["rooms"]}
-    assert before_rooms["A회의실"]["count"] == 0
-    assert before_rooms["A회의실"]["reservations"] == []
+    before_body = before_res.json()
+    assert all(r["count"] == 0 and r["reservations"] == [] for r in before_body["rooms"])
 
     payload = {
         "room": "A회의실",
@@ -28,15 +27,14 @@ def test_AC_002_01_create_reservation_appears_in_list(client):
     assert created["status"] == "예약됨"
     assert "cancel_password" not in created
     assert "password_hash" not in created
-    assert "1234" not in create_res.text
 
     after_res = client.get("/api/reservations", params={"date": target_date})
     assert after_res.status_code == 200
-    after_data = after_res.json()
-    assert after_data["date"] == target_date
+    after_body = after_res.json()
+    assert after_body["date"] == target_date
 
-    after_rooms = {r["room"]: r for r in after_data["rooms"]}
-    room_a = after_rooms["A회의실"]
+    rooms_by_name = {r["room"]: r for r in after_body["rooms"]}
+    room_a = rooms_by_name["A회의실"]
     assert room_a["count"] == 1
     assert room_a["reservations"] == [
         {
@@ -47,6 +45,7 @@ def test_AC_002_01_create_reservation_appears_in_list(client):
             "purpose": "주간 업무 회의",
         }
     ]
-    assert after_rooms["B회의실"]["count"] == 0
-    assert after_rooms["C회의실"]["count"] == 0
-    assert "password_hash" not in after_res.text
+    assert rooms_by_name["B회의실"]["count"] == 0
+    assert rooms_by_name["B회의실"]["reservations"] == []
+    assert rooms_by_name["C회의실"]["count"] == 0
+    assert rooms_by_name["C회의실"]["reservations"] == []

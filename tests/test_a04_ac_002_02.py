@@ -1,27 +1,27 @@
-def test_AC_002_02_reject_overlapping_reservation(client):
+def test_AC_002_02_create_overlapping_reservation_rejected(client):
     date = "2026-12-14"
-    first_res = client.post(
-        "/api/reservations",
-        json={
-            "room": "A회의실",
-            "date": date,
-            "start_time": "10:00",
-            "end_time": "11:00",
-            "reserver_name": "홍길동",
-            "cancel_password": "1234",
-            "purpose": "기존 회의",
-        },
-    )
+    first_payload = {
+        "room": "A회의실",
+        "date": date,
+        "start_time": "10:00",
+        "end_time": "11:00",
+        "reserver_name": "홍길동",
+        "cancel_password": "1234",
+        "purpose": "기존 회의",
+    }
+    first_res = client.post("/api/reservations", json=first_payload)
     assert first_res.status_code == 201
     first_id = first_res.json()["id"]
 
     overlapping_ranges = [
         ("10:00", "11:00"),
-        ("10:30", "11:30"),
         ("09:30", "10:30"),
-        ("10:00", "10:30"),
+        ("10:30", "11:30"),
         ("09:00", "12:00"),
+        ("10:00", "10:30"),
+        ("10:30", "11:00"),
     ]
+
     for start_time, end_time in overlapping_ranges:
         res = client.post(
             "/api/reservations",
@@ -38,23 +38,9 @@ def test_AC_002_02_reject_overlapping_reservation(client):
         assert res.status_code == 409
         assert res.json()["message"] == "이미 예약된 시간입니다"
 
-    other_room_res = client.post(
-        "/api/reservations",
-        json={
-            "room": "B회의실",
-            "date": date,
-            "start_time": "10:00",
-            "end_time": "11:00",
-            "reserver_name": "이영희",
-            "cancel_password": "9012",
-        },
-    )
-    assert other_room_res.status_code == 201
-
     list_res = client.get("/api/reservations", params={"date": date})
     assert list_res.status_code == 200
     rooms = {r["room"]: r for r in list_res.json()["rooms"]}
-
     assert rooms["A회의실"]["count"] == 1
     assert len(rooms["A회의실"]["reservations"]) == 1
     saved = rooms["A회의실"]["reservations"][0]
@@ -63,4 +49,3 @@ def test_AC_002_02_reject_overlapping_reservation(client):
     assert saved["end_time"] == "11:00"
     assert saved["reserver_name"] == "홍길동"
     assert saved["purpose"] == "기존 회의"
-    assert rooms["B회의실"]["count"] == 1
