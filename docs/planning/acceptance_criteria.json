@@ -19,6 +19,15 @@
       "required": true
     },
     {
+      "id": "AC-001-03",
+      "feature_id": "FEAT-001",
+      "kind": "정상",
+      "condition": "예약 현황에서 예약자 이름 아래에 회의 목적이 표시된다.",
+      "source": "release_scope.features[0].done_criteria",
+      "origin": "명시",
+      "required": true
+    },
+    {
       "id": "AC-002-01",
       "feature_id": "FEAT-002",
       "kind": "정상",
@@ -41,6 +50,15 @@
       "feature_id": "FEAT-002",
       "kind": "정상",
       "condition": "앞 예약이 끝나는 시간에 바로 시작하는 예약은 저장된다.",
+      "source": "release_scope.features[1].done_criteria",
+      "origin": "명시",
+      "required": true
+    },
+    {
+      "id": "AC-002-04",
+      "feature_id": "FEAT-002",
+      "kind": "정상",
+      "condition": "회의 목적은 선택 입력이며 30자 이하로 입력할 수 있다.",
       "source": "release_scope.features[1].done_criteria",
       "origin": "명시",
       "required": true
