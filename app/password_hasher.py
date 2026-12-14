@@ -1,4 +1,4 @@
-"""취소 비밀번호 해시. 원문은 저장하지 않는다."""
+"""PasswordHasher: 취소 비밀번호 솔트 해시와 상수 시간 검증. 원문은 저장하지 않는다."""
 import hashlib
 import hmac
 import secrets

@@ -7,6 +7,7 @@ DEFAULT_DB_PATH = "reservations.db"
 ROOMS = ("A회의실", "B회의실", "C회의실")
 STATUS_BOOKED = "예약됨"
 STATUS_CANCELLED = "취소됨"
+PURPOSE_MAX_LENGTH = 30
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS reservations (
@@ -16,6 +17,7 @@ CREATE TABLE IF NOT EXISTS reservations (
     start_time TEXT NOT NULL,
     end_time TEXT NOT NULL,
     reserver_name TEXT NOT NULL CHECK (length(reserver_name) BETWEEN 1 AND 20),
+    purpose TEXT CHECK (purpose IS NULL OR length(purpose) <= 30),
     password_hash TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('예약됨', '취소됨')),
     created_at TEXT NOT NULL,
@@ -41,3 +43,10 @@ def connect(db_path):
 
 def init_db(conn):
     conn.executescript(SCHEMA)
+    # 회의 목적 컬럼이 없던 예전 DB 파일을 위한 보정(데이터는 그대로 둔다).
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(reservations)")]
+    if "purpose" not in columns:
+        conn.execute(
+            "ALTER TABLE reservations ADD COLUMN purpose TEXT "
+            "CHECK (purpose IS NULL OR length(purpose) <= 30)"
+        )

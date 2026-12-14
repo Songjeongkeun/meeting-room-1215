@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import ReservationStatusPage from './ReservationStatusPage.jsx';
-import ReservationFormPage from './ReservationFormPage.jsx';
+import ReservationStatusPage from './pages/ReservationStatusPage.jsx';
+import ReservationFormPage from './pages/ReservationFormPage.jsx';
 
 function todayString() {
   const now = new Date();
